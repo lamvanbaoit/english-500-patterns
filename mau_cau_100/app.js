@@ -34,9 +34,19 @@
     toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
   }
 
-  // ---------- Text-to-speech ----------
+  // ---------- Text-to-speech (MP3 tự nhiên + fallback Web Speech) ----------
+  let curAudio = null;
+  function stopSpeak() {
+    if (curAudio) {
+      curAudio.pause();
+      curAudio.onended = null;
+      curAudio.onerror = null;
+      curAudio = null;
+    }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+  }
+
   function speak(text, onend) {
-    if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ đọc.");
     const clean = String(text)
       .replace(/\[|\]/g, "")
       .replace(/\s*\/\s*/g, ", ")
@@ -44,11 +54,42 @@
       .replace(/\s+/g, " ")
       .trim();
     if (!clean) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(clean);
+    stopSpeak();
     const lang = $("voiceAccent").value;
+    const rate = parseFloat($("voiceRate").value) || 1;
+    const mp3 = lang === "en-US" && window.AUDIO_MAP?.[clean];
+    if (mp3) {
+      const a = new Audio("audio/" + mp3);
+      a.playbackRate = rate;
+      curAudio = a;
+      const t0 = Date.now();
+      let fired = false;
+      const finish = () => {
+        if (!fired) {
+          fired = true;
+          if (curAudio === a) curAudio = null;
+          if (onend) onend(Date.now() - t0);
+        }
+      };
+      a.onended = finish;
+      a.onerror = () => {
+        if (curAudio === a) curAudio = null;
+        speakSynth(clean, lang, rate, onend);
+      };
+      a.play().catch(() => {
+        if (curAudio === a) curAudio = null;
+        speakSynth(clean, lang, rate, onend);
+      });
+      return;
+    }
+    speakSynth(clean, lang, rate, onend);
+  }
+
+  function speakSynth(clean, lang, rate, onend) {
+    if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ đọc.");
+    const u = new SpeechSynthesisUtterance(clean);
     u.lang = lang;
-    u.rate = parseFloat($("voiceRate").value) || 1;
+    u.rate = rate;
     const voices = speechSynthesis.getVoices();
     const v =
       voices.find((x) => x.lang === lang && /Samantha|Daniel|Google|Natural/.test(x.name)) ||
@@ -648,7 +689,7 @@
     shadow.playing = false;
     shadow.run++;
     clearTimeout(shadow.timer);
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    stopSpeak();
     if ($("shPlay")) $("shPlay").textContent = "▶ Bắt đầu";
     setShadowStatus("⏸ Đã dừng · bấm ▶ hoặc phím <b>Space</b> để tiếp tục", "");
   }
