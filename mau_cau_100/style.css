@@ -60,7 +60,9 @@ body {
 }
 .brand { font-weight: 700; color: var(--primary); font-size: 1.05rem; display: flex; gap: 10px; align-items: center; }
 .badge { background: var(--primary-soft); color: var(--primary); font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; }
-.top-actions { display: flex; gap: 8px; }
+.top-actions { display: flex; gap: 8px; align-items: center; }
+.voice-pill { font-size: 0.76rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--subtle); color: var(--muted); white-space: nowrap; }
+.voice-pill.mp3 { background: var(--green-soft); color: var(--green); border-color: var(--green); font-weight: 600; }
 
 select, .btn, .chip, .tab {
   font: inherit;

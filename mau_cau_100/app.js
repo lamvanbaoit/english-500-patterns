@@ -36,6 +36,23 @@
 
   // ---------- Text-to-speech (MP3 tự nhiên + fallback Web Speech) ----------
   let curAudio = null;
+  const cleanEnText = (text) =>
+    String(text)
+      .replace(/\[|\]/g, "")
+      .replace(/\s*\/\s*/g, ", ")
+      .replace(/\+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const getMp3 = (text) =>
+    $("voiceAccent")?.value === "en-US" ? window.AUDIO_MAP?.[cleanEnText(text)] || null : null;
+
+  function setVoiceStatus(isMp3) {
+    const el = $("voiceStatus");
+    if (!el) return;
+    el.textContent = isMp3 ? "🎧 Giọng thật (MP3)" : "🤖 Giọng máy";
+    el.classList.toggle("mp3", Boolean(isMp3));
+  }
+
   function stopSpeak() {
     if (curAudio) {
       curAudio.pause();
@@ -47,18 +64,14 @@
   }
 
   function speak(text, onend) {
-    const clean = String(text)
-      .replace(/\[|\]/g, "")
-      .replace(/\s*\/\s*/g, ", ")
-      .replace(/\+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+    const clean = cleanEnText(text);
     if (!clean) return;
     stopSpeak();
     const lang = $("voiceAccent").value;
     const rate = parseFloat($("voiceRate").value) || 1;
     const mp3 = lang === "en-US" && window.AUDIO_MAP?.[clean];
     if (mp3) {
+      setVoiceStatus(true);
       const a = new Audio("audio/" + mp3);
       a.playbackRate = rate;
       curAudio = a;
@@ -86,6 +99,7 @@
   }
 
   function speakSynth(clean, lang, rate, onend) {
+    setVoiceStatus(false);
     if (!("speechSynthesis" in window)) return toast("Trình duyệt không hỗ trợ đọc.");
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = lang;
@@ -392,11 +406,12 @@
       const txt = el.textContent;
       if (/[a-z]/i.test(txt) && !VI_RE.test(txt)) {
         el.classList.add("say");
-        el.title = "Bấm để nghe";
+        el.title = getMp3(txt) ? "🎧 Nghe giọng thật (MP3)" : "🤖 Nghe giọng máy";
       }
     });
 
     // Drill answers
+    let patHasMp3 = false;
     content.querySelectorAll(".drill-section li").forEach((li) => {
       const ans = li.querySelector(".answer");
       const btn = li.querySelector(".speak-btn");
@@ -404,11 +419,17 @@
         e.stopPropagation();
         ans.classList.toggle("revealed");
       });
-      if (btn && ans) btn.addEventListener("click", () => {
+      if (btn && ans) {
         const s = ans.querySelector("strong");
-        speak((s || ans).textContent);
-      });
+        const txt = (s || ans).textContent;
+        const isMp3 = Boolean(getMp3(txt));
+        if (isMp3) patHasMp3 = true;
+        btn.textContent = isMp3 ? "🎧" : "🤖";
+        btn.title = isMp3 ? "Nghe giọng thật (MP3)" : "Nghe giọng máy (trình duyệt)";
+        btn.addEventListener("click", () => speak(txt));
+      }
     });
+    setVoiceStatus(patHasMp3);
 
     const doneBtn = $("doneBtn");
     const isDone = state.done.has(p.id);
@@ -1185,6 +1206,11 @@
     }
     if (e.key === "ArrowRight") go(1);
     else if (e.key === "ArrowLeft") go(-1);
+  });
+
+  $("voiceAccent")?.addEventListener("change", () => {
+    if (PER_PATTERN.includes(state.mode)) renderCurrent();
+    else setVoiceStatus($("voiceAccent").value === "en-US");
   });
 
   // ---------- Init ----------
